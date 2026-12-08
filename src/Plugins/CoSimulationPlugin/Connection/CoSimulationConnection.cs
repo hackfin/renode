@@ -19,6 +19,8 @@ using Antmicro.Renode.Peripherals.Timers;
 using Antmicro.Renode.Plugins.CoSimulationPlugin.Connection.Protocols;
 
 using Range = Antmicro.Renode.Core.Range;
+using System.Runtime.InteropServices;
+
 
 namespace Antmicro.Renode.Plugins.CoSimulationPlugin.Connection
 {
@@ -118,6 +120,45 @@ namespace Antmicro.Renode.Plugins.CoSimulationPlugin.Connection
             }
         }
 
+        public ulong Query(ICoSimulationConnectible connectible, ActionType actionId, ulong offset, ulong value, out uint token)
+		{
+            if(!IsConnected)
+            {
+                this.Log(LogLevel.Warning, "Cannot read from peripheral. Set SimulationFilePath or connect to a simulator first!");
+				token = 0;
+                return 0;
+            }
+            Send(connectible, actionId, offset, value);
+            var result = Receive();
+            ValidateResponse(result);
+			token = (uint) result.Address;
+            return result.Data;
+		}
+
+        public int QueryString(ICoSimulationConnectible connectible, ActionType actionId, uint token, out string str)
+		{
+			str = "";
+            if(!IsConnected)
+            {
+                this.Log(LogLevel.Warning, "Cannot read from peripheral. Set SimulationFilePath or connect to a simulator first!");
+				token = 0;
+                return 0;
+            }
+            Send(connectible, actionId, token, 0);
+            var result = Receive();
+            ValidateResponse(result);
+			if (result.Data > 0) {
+				IntPtr p = (IntPtr) result.Address;
+				this.Log(LogLevel.Noisy, "Got Addr {0:X}", result.Address);
+				str = Marshal.PtrToStringAnsi(p);
+				return (int) result.Data;
+			} else {
+				return -1;
+			}
+		}
+
+
+
         public void Reset()
         {
             // We currently have no way to tell the simulation that a particular peripheral is resetting.
@@ -176,6 +217,7 @@ namespace Antmicro.Renode.Plugins.CoSimulationPlugin.Connection
 
             return result.Data;
         }
+
 
         public void AttachTo(ICoSimulationConnectible peripheral)
         {
@@ -471,7 +513,7 @@ namespace Antmicro.Renode.Plugins.CoSimulationPlugin.Connection
                     this.Log(LogLevel.Warning, "Ignoring parameters {0} and {1}, they only affect socket-based co-simulation connections",
                         nameof(stdoutFile), nameof(stderrFile));
                 }
-                cosimConnection = new LibraryConnection(this, timeout, HandleReceivedMessage);
+                cosimConnection = new NetppLocalConnection(this, timeout, HandleReceivedMessage);
             }
 
             // Setup time synchronization
