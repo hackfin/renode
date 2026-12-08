@@ -185,7 +185,12 @@ void RenodeAgent::connect(int receiverPort, int senderPort, const char* address)
     renodeAgent = this;
     SocketCommunicationChannel* channel = new SocketCommunicationChannel();
     communicationChannel = channel;
-    channel->connect(receiverPort, senderPort, address);
+	SocketConnectionArgs sa = {
+		.receiverPort = receiverPort,
+		.senderPort = senderPort,
+		.address = address
+	};
+    channel->connect(&sa);
 }
 
 void RenodeAgent::connectNative()
